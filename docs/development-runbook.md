@@ -456,3 +456,19 @@ samples and avoid UI interactions or other profiling tools during measurement.
 Keep memory and CPU claims separate: removing live dates targets repeated UI
 work, and does not establish a particular memory saving. Merging this change
 does not publish or replace the locally signed release.
+
+## Website deployment
+
+The [USB Boop site](https://usb-boop.escu.dev/) uses static files from
+`docs/`. The website workflow checks metadata and local assets on pull
+requests and main. Only the HTML page, icons and screenshots go into the
+Cloudflare artifact. Add new public assets to the staging step in
+`.github/workflows/pages.yml` alongside their references.
+
+On main, the shared workflow publishes the validated site to the generated
+`deploy` branch. Connect the `usb-boop` Worker to that branch, disable
+previews, leave the build command empty and use `npx wrangler deploy`.
+Confirm the branch commit in Workers Builds and verify the live site.
+GitHub Pages continues serving the original project URL during migration.
+To roll back, restore the previous Worker version and revert the site change
+before publishing again.
