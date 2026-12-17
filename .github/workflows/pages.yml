@@ -1,8 +1,12 @@
-name: Deploy GitHub Pages
+name: Publish website
 
 on:
   push:
     branches: [main]
+    paths:
+      - 'docs/**'
+      - '.github/workflows/pages.yml'
+  pull_request:
     paths:
       - 'docs/**'
       - '.github/workflows/pages.yml'
@@ -11,11 +15,56 @@ on:
 permissions: {}
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  site:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Stage and verify the public site
+        run: |
+          mkdir -p site/screenshots
+          cp docs/{index.html,favicon.png,icon.png,tray.png} site/
+          cp docs/screenshots/*.png site/screenshots/
+          cd site
+          grep -Fq 'rel="canonical" href="https://usb-boop.escu.dev/"' index.html
+          grep -Fq 'property="og:url" content="https://usb-boop.escu.dev/"' index.html
+          grep -Fq 'property="og:image" content="https://usb-boop.escu.dev/icon.png"' index.html
+          grep -Eo '(src|srcset|href)="[^"]+"' index.html | cut -d '"' -f2 |
+            while IFS= read -r asset; do
+              case "$asset" in
+                https://*|'#'*) continue ;;
+              esac
+              test -s "$asset" || { echo "Missing asset: $asset"; exit 1; }
+            done
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.ref == 'refs/heads/main'
+        with:
+          name: site
+          path: site/
+          if-no-files-found: error
+
+  cloudflare:
+    needs: site
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    uses: alexcatdad/ci-actions/.github/workflows/cloudflare-static-deploy.yml@af86e0bfd164fd8c2b9b5931341f6fe004f29639 # main
+    with:
+      worker-name: usb-boop
+      artifact-name: site
+
   deploy:
+    needs: site
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
