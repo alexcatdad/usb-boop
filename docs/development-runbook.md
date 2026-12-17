@@ -469,6 +469,9 @@ On main, the shared workflow publishes the validated site to the generated
 `deploy` branch. Connect the `usb-boop` Worker to that branch, disable
 previews, leave the build command empty and use `npx wrangler deploy`.
 Confirm the branch commit in Workers Builds and verify the live site.
-GitHub Pages continues serving the original project URL during migration.
+GitHub Pages serves a redirect from the original project URL. The shared
+redirect workflow removes the repository prefix and preserves query strings
+and fragments with JavaScript. Revert the redirect change to restore the
+original Pages site.
 To roll back, restore the previous Worker version and revert the site change
 before publishing again.
